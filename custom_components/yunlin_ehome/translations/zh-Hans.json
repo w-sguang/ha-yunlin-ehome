@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "接入云邻 e 家",
+        "description": "集成登录可能使云邻 e 家 App 的现有会话过期。账号和密码由 Home Assistant 存储。",
+        "data": {
+          "mobile": "手机号",
+          "password": "密码"
+        }
+      },
+      "reauth_confirm": {
+        "title": "重新登录云邻 e 家",
+        "description": "当前会话已失效。重新登录可能使 App 的会话过期。",
+        "data": {
+          "password": "密码"
+        }
+      },
+      "household": {
+        "title": "选择家庭",
+        "data": {
+          "house_id": "家庭"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "云邻 e 家拒绝了登录，请检查账号或密码。",
+      "cannot_connect": "无法读取云邻 e 家的数据。",
+      "house_not_found": "当前账号没有可用家庭，请先在 App 中创建或加入家庭。"
+    },
+    "abort": {
+      "already_configured": "该家庭已经接入。",
+      "reauth_successful": "已重新登录。"
+    }
+  }
+}

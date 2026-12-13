@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Cloud Neighbor",
+        "description": "Signing in can invalidate the app's current session. Home Assistant stores the account credentials.",
+        "data": {
+          "mobile": "Phone number",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The current session expired. Signing in again can invalidate the app's session.",
+        "data": {
+          "password": "Password"
+        }
+      },
+      "household": {
+        "title": "Select a household",
+        "data": {
+          "house_id": "Household"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The cloud rejected the sign-in. Check the account credentials.",
+      "cannot_connect": "Could not read data from the cloud.",
+      "house_not_found": "No household found in the app."
+    },
+    "abort": {
+      "already_configured": "This household is already configured.",
+      "reauth_successful": "Signed in again."
+    }
+  }
+}

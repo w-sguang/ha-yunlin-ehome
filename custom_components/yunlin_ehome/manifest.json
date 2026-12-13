@@ -1,0 +1,13 @@
+{
+  "domain": "yunlin_ehome",
+  "name": "云邻 e 家",
+  "codeowners": [
+    "@w-sguang"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/w-sguang/ha-yunlin-ehome",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/w-sguang/ha-yunlin-ehome/issues",
+  "version": "0.5.0"
+}
