@@ -1,4 +1,4 @@
-# 云邻 e 家 · Yunlin eHome
+# <img src="custom_components/yunlin_ehome/brand/icon.png" width="48" alt=""> 云邻 e 家 · Yunlin eHome
 
 适用于 Home Assistant 的非官方云端集成。使用云邻 e 家 App 的手机号和密码登录，无需填写设备 ID、网关地址或家庭名称。面向中国大陆云服务，界面支持简体中文和英文，设备实体名称主要使用中文。
 
@@ -37,3 +37,5 @@ HA 会在本地配置条目中保存登录凭据，请保护配置目录和备�
 在仓库根目录运行 `python3 -m compileall -q custom_components`，然后逐个运行 `tests/test_*.py`。测试使用模拟数据，不连接家庭设备。GitHub Actions 另运行 HACS Action 和 Hassfest。
 
 本项目参考并使用了 [kaen-w/ha-remac-ehome](https://github.com/kaen-w/ha-remac-ehome) 的协议研究及 MIT 许可代码，保留原许可与版权声明。与设备厂商、Home Assistant 和 HACS 无官方隶属关系。详见 [MIT 许可](LICENSE)。
+
+图标取自云邻 e 家 Android 版 3.4.0，仅用于识别所接入的服务。图标及商标权利归各自权利人所有，不包含在本项目的 MIT 代码许可中。
