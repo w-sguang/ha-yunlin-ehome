@@ -7,7 +7,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from . import DOMAIN, new_client
+from . import DOMAIN, account_client, sync_credentials
 from .api import AuthenticationError, CloudError
 
 PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -24,9 +24,10 @@ class YunlinConfigFlow(ConfigFlow, domain=DOMAIN):
                 "password": user_input["password"],
                 "device_id": uuid4().hex,
             }
-            self._client = new_client(self.hass, self._credentials)
+            self._client = account_client(self.hass, self._credentials)
             try:
-                await self._client.login()
+                await self._client.authenticate(self._credentials["password"])
+                self._credentials["device_id"] = self._client.device_id
                 self._houses = await self._client.households()
             except AuthenticationError:
                 errors["base"] = "invalid_auth"
@@ -62,7 +63,7 @@ class YunlinConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _finish(self, house_id):
         await self.async_set_unique_id(house_id)
         self._abort_if_unique_id_configured()
-        self.hass.data.setdefault(DOMAIN, {})[house_id] = self._client
+        self.hass.data[DOMAIN].setdefault("pending", {})[house_id] = self._client
         name = self._houses[house_id]
         return self.async_create_entry(
             title=name,
@@ -77,9 +78,10 @@ class YunlinConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             entry = self._get_reauth_entry()
             data = {**entry.data, "password": user_input["password"]}
-            client = new_client(self.hass, data)
+            client = account_client(self.hass, data)
             try:
-                await client.login()
+                await client.authenticate(data["password"], force=True)
+                data["device_id"] = client.device_id
                 if str(entry.data["house_id"]) not in await client.households():
                     raise AuthenticationError("Household access lost")
             except AuthenticationError:
@@ -87,7 +89,8 @@ class YunlinConfigFlow(ConfigFlow, domain=DOMAIN):
             except CloudError:
                 errors["base"] = "cannot_connect"
             else:
-                self.hass.data.setdefault(DOMAIN, {})[entry.unique_id] = client
+                sync_credentials(self.hass, client, skip=entry)
+                self.hass.data[DOMAIN].setdefault("pending", {})[entry.unique_id] = client
                 return self.async_update_reload_and_abort(entry, data=data)
         return self.async_show_form(
             step_id="reauth_confirm",

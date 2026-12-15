@@ -2,6 +2,7 @@
 
 import logging
 from datetime import timedelta
+from weakref import WeakValueDictionary
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -30,15 +31,32 @@ class YunlinCoordinator(DataUpdateCoordinator):
         self.confirmations = {}
 
 
-def new_client(hass, data):
-    return CloudClient(
-        async_get_clientsession(hass), data["mobile"], data["password"], data["device_id"]
-    )
+def account_client(hass, data):
+    """Share login state, never household data or command confirmations."""
+    accounts = hass.data.setdefault(DOMAIN, {}).setdefault("accounts", WeakValueDictionary())
+    mobile = data["mobile"].strip()
+    client = accounts.get(mobile)
+    if client is None:
+        client = CloudClient(
+            async_get_clientsession(hass), mobile, data["password"], data["device_id"]
+        )
+        accounts[mobile] = client
+    return client
+
+
+def sync_credentials(hass, client, skip=None):
+    """Keep saved credentials consistent for the next HA restart."""
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry is skip or entry.data["mobile"].strip() != client.mobile:
+            continue
+        data = {**entry.data, "password": client.password, "device_id": client.device_id}
+        if data != entry.data:
+            hass.config_entries.async_update_entry(entry, data=data)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    pending = hass.data.setdefault(DOMAIN, {})
-    client = pending.pop(entry.unique_id, None) or new_client(hass, entry.data)
+    pending = hass.data.setdefault(DOMAIN, {}).setdefault("pending", {})
+    client = pending.pop(entry.unique_id, None) or account_client(hass, entry.data)
 
     poll = HouseholdPoll(client, entry.data["house_id"])
     failures = 0
@@ -59,6 +77,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     coordinator = YunlinCoordinator(hass, entry.title, client, refresh)
     await coordinator.async_config_entry_first_refresh()
+    sync_credentials(hass, client)
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

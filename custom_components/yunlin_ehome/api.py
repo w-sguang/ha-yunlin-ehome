@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from datetime import datetime
@@ -24,9 +25,10 @@ class AuthenticationError(CloudError):
     """The account or session was rejected."""
 
 class CloudClient:
-    """Maintain one logged-in session for a configured household."""
+    """Maintain one logged-in session per account across households."""
 
     def __init__(self, session: ClientSession, mobile: str, password: str, device_id: str):
+        self._login_lock = asyncio.Lock()
         self.session = session
         self.mobile = mobile
         self.password = password
@@ -72,10 +74,19 @@ class CloudClient:
             raise CloudError(f"REMAC request failed ({code})")
         return reply.get("data")
 
-    async def login(self):
+    async def authenticate(self, password, *, force=False):
+        """Validate changed credentials before replacing a working session."""
+        async with self._login_lock:
+            if force or password != self.password or not self._valid():
+                await self._login(password)
+
+    def _valid(self):
+        return bool(self.token) and time.monotonic() < self.expires_at
+
+    async def _login(self, password):
         data = await self._request("/sl/home/config/getConfig", {"type": "rsa"}, use_token=False)
         try:
-            encrypted = encrypt(self.password, data["rsa"]["publicKey"][0])
+            encrypted = encrypt(password, data["rsa"]["publicKey"][0])
         except (IndexError, KeyError, TypeError, ValueError):
             raise CloudError("Invalid REMAC public key") from None
         result = await self._request(
@@ -94,6 +105,7 @@ class CloudClient:
         )
         if not isinstance(result, dict) or not result.get("accessToken"):
             raise CloudError("REMAC did not return an access token")
+        self.password = password
         self.token = result["accessToken"]
         self.expires_at = time.monotonic() + int(result.get("expires") or 7200)
 
@@ -112,8 +124,10 @@ class CloudClient:
         return result
 
     async def ensure_session(self):
-        if not self.token or time.monotonic() >= self.expires_at:
-            await self.login()
+        if not self._valid():
+            async with self._login_lock:
+                if not self._valid():
+                    await self._login(self.password)
 
     async def devices(self, house_id: str) -> dict[str, dict]:
         await self.ensure_session()
