@@ -5,15 +5,8 @@ from dataclasses import dataclass
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass
 from homeassistant.const import EntityCategory
 
-from .mapping import BREAKER, LOCK, METHODS, number, opening, zone_code
+from .mapping import BREAKER, DETECTORS, ENV_MODEL, LOCK, METHODS, ZONES, last_report, number, opening, zone_code
 from .entity import YunlinEntity, discover_entities
-
-ENV_MODEL = "remac.envir.001"
-DETECTOR_MODELS = {
-    "midea.ir.001", "midea.magnet.101", "heiman.env.001",
-    "midea.env.102", "midea.env.104", "remac.env.104",
-}
-
 
 @dataclass(frozen=True, kw_only=True)
 class Measurement(SensorEntityDescription):
@@ -55,6 +48,8 @@ DETECTOR_CODES = {
 
 def candidates(device):
     model = device.get("modelId")
+    if model in DETECTORS:
+        yield "last_report", LastReport
     status = device.get("status")
     if not isinstance(status, dict):
         return
@@ -64,8 +59,8 @@ def candidates(device):
     if model == ENV_MODEL:
         for key in ENVIRONMENT.keys() & status.keys():
             yield key, EnvironmentalSensor
-    if model in DETECTOR_MODELS:
-        if model == "midea.env.102" and "zoneStatus" not in status and "ZoneStatus" in status:
+    if model in ZONES:
+        if "zoneStatus" not in status and "ZoneStatus" in status:
             yield "zoneStatus", DetectorCode
         for key in DETECTOR_CODES.keys() & status.keys():
             yield key, DetectorCode
@@ -98,6 +93,18 @@ class EnvironmentalSensor(YunlinEntity, SensorEntity):
         else:
             minimum, maximum = 0, float("inf")
         return decoded if minimum <= decoded <= maximum else None
+
+
+class LastReport(YunlinEntity, SensorEntity):
+    """Keep the last cloud timestamp readable even when the device is offline."""
+
+    _attr_name = "最后上报时间"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def native_value(self):
+        return last_report(self.status)
 
 
 class DetectorCode(YunlinEntity, SensorEntity):

@@ -1,5 +1,6 @@
 """Model-specific cloud values used by the device pages."""
 import json
+from datetime import datetime, timezone
 
 LOCK = "midea.doorlock.030"
 VALVE = "sinye.valve.001"
@@ -12,6 +13,8 @@ ZONES = {
     "heiman.env.001": ("燃气泄漏", "gas"),
     "midea.env.102": ("烟雾", "smoke"),
 }
+ENV_MODEL = "remac.envir.001"
+DETECTORS = frozenset(ZONES) | {ENV_MODEL}
 METHODS = {
     1: "密码", 2: "指纹", 3: "门卡", 4: "机械钥匙", 5: "无线遥控",
     6: "应急电源", 7: "App", 8: "蓝牙", 9: "虹膜识别", 10: "人脸识别",
@@ -30,11 +33,30 @@ def number(value):
 
 
 def zone_code(model, status):
-    # The smoke detector in this household reports only the legacy spelling.
-    key = "zoneStatus"
-    if model == "midea.env.102" and key not in status:
-        key = "ZoneStatus"
-    return number(status.get(key))
+    # Some legacy devices expose only ZoneStatus. Explicit zero takes priority.
+    return number(status.get("zoneStatus", status.get("ZoneStatus")))
+
+
+def battery_alarm(model, status):
+    """lowBattery is also present on healthy devices, so use alarm fields."""
+    value = number(status.get("batteryAlarmState", status.get("BatteryAlarmState")))
+    if value in (0, 1):
+        return bool(value)
+    if model in ZONES and zone_code(model, status) == 3:
+        return True
+    return None
+
+
+def last_report(status):
+    """Read cloud update time, never substitute the HA polling time."""
+    raw = status.get("lastStatusUpdate", status.get("LastStatusUpdate"))
+    if type(raw) not in (int, str):
+        return None
+    digits = str(raw).strip()
+    if len(digits) not in (10, 13) or not digits.isdecimal() or digits.startswith("0"):
+        return None
+    seconds = int(digits) / (1000 if len(digits) == 13 else 1)
+    return datetime.fromtimestamp(seconds, timezone.utc)
 
 
 def triggered(model, status):

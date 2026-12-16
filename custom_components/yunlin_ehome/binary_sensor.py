@@ -1,11 +1,9 @@
 """Online status and the reported power state for 云邻 e 家 devices."""
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
-from .mapping import BREAKER, VALVE, ZONES, triggered
+from .mapping import BREAKER, DETECTORS, VALVE, ZONES, battery_alarm, triggered
 from .entity import YunlinEntity, discover_entities
 
-# Values resembling an alarm flag are deliberately left as raw attributes
-# until each model has been observed in both normal and alarm states.
 STATUS_FIELDS = {
     "onlineStatus", "isAlarmState", "alarmStatus", "lowBattery", "batteryRemaining",
     "doorState", "ZoneStatus", "zoneStatus", "batteryAlarmState", "guard",
@@ -16,6 +14,8 @@ STATUS_FIELDS = {
 
 def candidates(device):
     yield "onlineStatus", DeviceStatus
+    if device.get("modelId") in DETECTORS:
+        yield "battery_alarm", DeviceStatus
     status = device.get("status")
     if isinstance(status, dict):
         if device.get("modelId") in ZONES:
@@ -36,7 +36,10 @@ class DeviceStatus(YunlinEntity, BinarySensorEntity):
         super().__init__(coordinator, house_id, code, device, field)
         self.field = field
         self.model = device.get("modelId")
-        if field == "detected":
+        if field == "battery_alarm":
+            self._attr_name = "低电量报警"
+            self._attr_device_class = BinarySensorDeviceClass.BATTERY
+        elif field == "detected":
             self._attr_name, self._attr_device_class = ZONES[self.model]
         elif field == "power_1" and self.model in (VALVE, BREAKER):
             self._attr_name = "阀门开启" if self.model == VALVE else "断路器合闸"
@@ -55,6 +58,8 @@ class DeviceStatus(YunlinEntity, BinarySensorEntity):
 
     @property
     def is_on(self):
+        if self.field == "battery_alarm":
+            return battery_alarm(self.model, self.status)
         if self.field == "detected":
             return triggered(self.model, self.status)
         value = self.status.get(self.field)
