@@ -38,7 +38,7 @@ HA 会在本地配置条目中保存登录凭据，请保护配置目录和备�
 
 本项目参考并使用了 [kaen-w/ha-remac-ehome](https://github.com/kaen-w/ha-remac-ehome) 的协议研究及 MIT 许可代码，保留原许可与版权声明。与设备厂商、Home Assistant 和 HACS 无官方隶属关系。详见 [MIT 许可](LICENSE)。
 
-图标取自云邻 e 家 Android 版 3.4.0，仅用于识别所接入的服务。图标及商标权利归各自权利人所有，不包含在本项目的 MIT 代码许可中。
+集成图标为本项目原创，不使用厂商 App 图标。
 
 ## 探测器诊断
 
